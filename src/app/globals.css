@@ -1,8 +1,23 @@
+
 @import "tailwindcss";
+
+/* =========================================
+   CCI BRAND VARIABLES
+========================================= */
 
 :root {
   --background: #ffffff;
   --foreground: #171717;
+
+  --cci-burgundy: #100B12;
+  --cci-panel: #1C1420;
+  --cci-header: #160E17;
+  --cci-gold: #D5B56A;
+  --cci-gold-light: #E8CC8B;
+  --cci-gold-dark: #A98742;
+
+  --cci-transition: 300ms ease;
+  --cci-transition-slow: 650ms ease;
 }
 
 @theme inline {
@@ -12,6 +27,10 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/* =========================================
+   GLOBAL BASE STYLES
+========================================= */
+
 @media (prefers-color-scheme: dark) {
   :root {
     --background: #0a0a0a;
@@ -19,8 +38,252 @@
   }
 }
 
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 90px;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+  overflow-x: hidden;
+}
+
+/* =========================================
+   CCI PAGE ENTRY ANIMATION
+========================================= */
+
+@keyframes cci-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.cci-page-enter {
+  animation: cci-page-enter 700ms ease-out both;
+}
+
+/* =========================================
+   SCROLL REVEAL ANIMATIONS
+========================================= */
+
+@keyframes cci-reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cci-reveal-left {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes cci-reveal-right {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.cci-reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 700ms ease,
+    transform 700ms ease;
+}
+
+.cci-reveal.cci-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.cci-reveal-left {
+  opacity: 0;
+  transform: translateX(-28px);
+  transition:
+    opacity 700ms ease,
+    transform 700ms ease;
+}
+
+.cci-reveal-left.cci-visible {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.cci-reveal-right {
+  opacity: 0;
+  transform: translateX(28px);
+  transition:
+    opacity 700ms ease,
+    transform 700ms ease;
+}
+
+.cci-reveal-right.cci-visible {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* =========================================
+   STAGGERED ANIMATION DELAYS
+========================================= */
+
+.cci-delay-1 {
+  transition-delay: 100ms;
+}
+
+.cci-delay-2 {
+  transition-delay: 200ms;
+}
+
+.cci-delay-3 {
+  transition-delay: 300ms;
+}
+
+.cci-delay-4 {
+  transition-delay: 400ms;
+}
+
+.cci-delay-5 {
+  transition-delay: 500ms;
+}
+
+/* =========================================
+   PREMIUM CARD HOVER EFFECTS
+========================================= */
+
+.cci-card {
+  transition:
+    transform var(--cci-transition),
+    border-color var(--cci-transition),
+    box-shadow var(--cci-transition),
+    background-color var(--cci-transition);
+}
+
+.cci-card:hover {
+  transform: translateY(-5px);
+  border-color: var(--cci-gold);
+  box-shadow: 0 12px 35px rgba(213, 181, 106, 0.09);
+}
+
+/* =========================================
+   GOLD BUTTON EFFECTS
+========================================= */
+
+.cci-button {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform var(--cci-transition),
+    box-shadow var(--cci-transition),
+    background-color var(--cci-transition);
+}
+
+.cci-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 7px 22px rgba(213, 181, 106, 0.2);
+}
+
+.cci-button:active {
+  transform: translateY(0);
+}
+
+/* =========================================
+   GOLD LINK EFFECTS
+========================================= */
+
+.cci-link {
+  transition:
+    color var(--cci-transition),
+    opacity var(--cci-transition);
+}
+
+.cci-link:hover {
+  color: var(--cci-gold-light);
+}
+
+/* =========================================
+   IMAGE HOVER EFFECTS
+========================================= */
+
+.cci-image {
+  overflow: hidden;
+}
+
+.cci-image img {
+  transition: transform 700ms ease;
+}
+
+.cci-image:hover img {
+  transform: scale(1.04);
+}
+
+/* =========================================
+   SUBTLE GOLD GLOW
+========================================= */
+
+@keyframes cci-gold-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 8px rgba(213, 181, 106, 0.08);
+  }
+
+  50% {
+    box-shadow: 0 0 22px rgba(213, 181, 106, 0.2);
+  }
+}
+
+.cci-gold-glow {
+  animation: cci-gold-glow 4s ease-in-out infinite;
+}
+
+/* =========================================
+   ACCESSIBILITY
+========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .cci-reveal,
+  .cci-reveal-left,
+  .cci-reveal-right {
+    opacity: 1;
+    transform: none;
+  }
 }
