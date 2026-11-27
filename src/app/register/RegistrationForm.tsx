@@ -3,6 +3,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { QRCodeSVG } from "qrcode.react";
 
 type Programme = {
   id: string;
@@ -86,15 +87,15 @@ export default function RegistrationForm({
   } | null>(null);
 
   const [form, setForm] = useState({
-  fullName: "",
-  gender: "",
-  dateOfBirth: "",
-  phone: "",
-  email: "",
-  address: "",
-  referralSource: "",
-  consent: false,
-});
+    fullName: "",
+    gender: "",
+    dateOfBirth: "",
+    phone: "",
+    email: "",
+    address: "",
+    referralSource: "",
+    consent: false,
+  });
 
   // Load verified Nigerian states.
   useEffect(() => {
@@ -266,14 +267,16 @@ export default function RegistrationForm({
     }
 
     if (!form.email.trim()) {
-  setError("Please enter your email address to receive your registration confirmation.");
-  return;
-}
+      setError(
+        "Please enter your email address to receive your registration confirmation."
+      );
+      return;
+    }
 
-if (!form.consent) {
-  setError("You must agree to the registration consent.");
-  return;
-}
+    if (!form.consent) {
+      setError("You must agree to the registration consent.");
+      return;
+    }
 
     // Validate all required custom questions.
     const unansweredQuestion = questions.find(
@@ -317,8 +320,8 @@ if (!form.consent) {
           p_settlement_id: settlementId || null,
           p_residential_address: form.address.trim() || null,
           p_consent_given: form.consent,
-p_answers: submittedAnswers,
-p_referral_source: form.referralSource,
+          p_answers: submittedAnswers,
+          p_referral_source: form.referralSource,
         }
       );
 
@@ -353,18 +356,75 @@ p_referral_source: form.referralSource,
   }
 
   const inputClass =
-  "mt-2 w-full rounded-xl border border-white/10 bg-[#100B12] px-4 py-3.5 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-[#D5B56A] focus:ring-1 focus:ring-[#D5B56A]/30";
+    "mt-2 w-full rounded-xl border border-white/10 bg-[#100B12] px-4 py-3.5 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-[#D5B56A] focus:ring-1 focus:ring-[#D5B56A]/30";
 
-const labelClass = "text-sm font-semibold text-slate-200";
+  const labelClass = "text-sm font-semibold text-slate-200";
 
+  // Download the participant's QR code as a PNG image.
+  function downloadQRCode() {
+    const svg = document.getElementById("participant-qr-code");
+
+    if (!svg) {
+      alert("QR code could not be found. Please refresh and try again.");
+      return;
+    }
+
+    const svgData = new XMLSerializer().serializeToString(svg);
+
+    const svgBlob = new Blob([svgData], {
+      type: "image/svg+xml;charset=utf-8",
+    });
+
+    const url = URL.createObjectURL(svgBlob);
+    const image = new Image();
+
+    image.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 660;
+      canvas.height = 660;
+
+      const context = canvas.getContext("2d");
+
+      if (!context) {
+        URL.revokeObjectURL(url);
+        alert("Unable to generate the QR code image.");
+        return;
+      }
+
+      context.fillStyle = "#FFFFFF";
+      context.fillRect(0, 0, 660, 660);
+
+      context.drawImage(image, 0, 0, 660, 660);
+
+      const downloadLink = document.createElement("a");
+
+      downloadLink.download = `CCI-QR-${success?.code ?? "registration"}.png`;
+      downloadLink.href = canvas.toDataURL("image/png");
+
+      document.body.appendChild(downloadLink);
+      downloadLink.click();
+      downloadLink.remove();
+
+      URL.revokeObjectURL(url);
+    };
+
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      alert("Unable to download the QR code. Please try again.");
+    };
+
+    image.src = url;
+  }
+
+  // Registration success screen.
   if (success) {
     return (
-      <div className="rounded-3xl border border-emerald-500/20 bg-emerald-500/5 p-8 text-center sm:p-12">
-        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500/10 text-4xl text-emerald-400">
+      <div className="rounded-3xl border border-emerald-500/20 bg-emerald-500/5 p-8 text-center sm:p-12 print:border-0 print:bg-white print:text-black">
+        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500/10 text-4xl text-emerald-400 print:text-emerald-600">
           ✓
         </div>
 
-        <p className="mt-7 text-sm font-semibold uppercase tracking-[0.2em] text-emerald-400">
+        <p className="mt-7 text-sm font-semibold uppercase tracking-[0.2em] text-emerald-400 print:text-emerald-700">
           Registration Successful
         </p>
 
@@ -372,32 +432,60 @@ const labelClass = "text-sm font-semibold text-slate-200";
           Thank You for Registering!
         </h2>
 
-        <p className="mt-4 text-sm leading-7 text-slate-400">
+        <p className="mt-4 text-sm leading-7 text-slate-400 print:text-slate-700">
           Your registration for {success.programme} has been received.
-          Keep your registration code safe.
+          Keep your registration code and personal QR code safe.
         </p>
 
-        <div className="mt-8 rounded-2xl border border-white/10 bg-[#100B12] p-6">
+        <div className="mt-8 rounded-2xl border border-white/10 bg-[#100B12] p-6 print:border-slate-300 print:bg-white">
           <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">
             Your Registration Code
           </p>
 
-          <p className="mt-3 break-all text-2xl font-black tracking-wider text-emerald-400">
+          <p className="mt-3 break-all text-2xl font-black tracking-wider text-emerald-400 print:text-emerald-700">
             {success.code}
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="mt-7 rounded-xl bg-emerald-600 px-6 py-3.5 text-sm font-bold transition hover:bg-emerald-500"
-        >
-          Print Confirmation
-        </button>
+        <div className="mx-auto mt-8 w-fit rounded-2xl bg-white p-5 shadow-lg print:shadow-none">
+          <QRCodeSVG
+            id="participant-qr-code"
+            value={success.code}
+            size={220}
+            level="H"
+            includeMargin
+          />
 
-        <p className="mt-5 text-xs leading-6 text-slate-500">
-          Please save your registration code. You will need it for future
-          registration verification.
+          <p className="mt-3 text-center text-xs font-bold uppercase tracking-wider text-slate-700">
+            Personal Attendance QR Code
+          </p>
+        </div>
+
+        <p className="mt-5 text-xs leading-6 text-slate-500 print:text-slate-700">
+          Present this QR code at the event entrance for attendance
+          verification. Keep it accessible on your phone or print a copy.
+        </p>
+
+        <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row print:hidden">
+          <button
+            type="button"
+            onClick={downloadQRCode}
+            className="rounded-xl bg-emerald-600 px-6 py-3.5 text-sm font-bold transition hover:bg-emerald-500"
+          >
+            Download QR Code
+          </button>
+
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="rounded-xl border border-emerald-500/40 px-6 py-3.5 text-sm font-bold text-emerald-400 transition hover:bg-emerald-500/10"
+          >
+            Print Confirmation
+          </button>
+        </div>
+
+        <p className="mt-5 text-xs leading-6 text-slate-500 print:hidden">
+          Please save your registration confirmation and QR code.
         </p>
       </div>
     );
@@ -420,9 +508,7 @@ const labelClass = "text-sm font-semibold text-slate-200";
         </p>
 
         <div className="mt-6">
-          <label className={labelClass}>
-            Select Programme *
-          </label>
+          <label className={labelClass}>Select Programme *</label>
 
           <select
             required
@@ -448,14 +534,12 @@ const labelClass = "text-sm font-semibold text-slate-200";
       {/* CUSTOM PROGRAMME QUESTIONS */}
       {programmeId && (
         <section className="rounded-3xl border border-[#D5B56A]/20 bg-[#1C1420] p-6 sm:p-8">
-          <h2 className="text-xl font-bold">
-            Programme Questions
-          </h2>
+          <h2 className="text-xl font-bold">Programme Questions</h2>
 
           <p className="mt-2 text-sm leading-6 text-slate-400">
-            Please provide the additional information requested for
-            your selected programme. Questions marked with an asterisk
-            are compulsory.
+            Please provide the additional information requested for your
+            selected programme. Questions marked with an asterisk are
+            compulsory.
           </p>
 
           {loadingQuestions ? (
@@ -620,10 +704,7 @@ const labelClass = "text-sm font-semibold text-slate-200";
                                       (item) => item !== option
                                     );
 
-                                updateAnswer(
-                                  question.id,
-                                  updatedAnswers
-                                );
+                                updateAnswer(question.id, updatedAnswers);
                               }}
                               className="h-4 w-4 accent-[#D5B56A]"
                             />
@@ -641,44 +722,45 @@ const labelClass = "text-sm font-semibold text-slate-200";
       )}
 
       {/* REFERRAL SOURCE */}
-<section className="rounded-3xl border border-[#D5B56A]/20 bg-[#1C1420] p-6 sm:p-8">
-  <h2 className="text-xl font-bold">
-    How Did You Hear About This Programme?
-  </h2>
+      <section className="rounded-3xl border border-[#D5B56A]/20 bg-[#1C1420] p-6 sm:p-8">
+        <h2 className="text-xl font-bold">
+          How Did You Hear About This Programme?
+        </h2>
 
-  <p className="mt-2 text-sm leading-6 text-slate-400">
-    Please let us know how you found out about this programme.
-  </p>
+        <p className="mt-2 text-sm leading-6 text-slate-400">
+          Please let us know how you found out about this programme.
+        </p>
 
-  <div className="mt-6">
-    <label className={labelClass}>
-      How did you hear about this programme? *
-    </label>
+        <div className="mt-6">
+          <label className={labelClass}>
+            How did you hear about this programme? *
+          </label>
 
-    <select
-      required
-      value={form.referralSource}
-      onChange={(event) =>
-        updateField("referralSource", event.target.value)
-      }
-      className={inputClass}
-    >
-      <option value="">Select an option</option>
-      <option value="Social Media">Social Media</option>
-      <option value="WhatsApp">WhatsApp</option>
-      <option value="Church Announcement">Church Announcement</option>
-      <option value="Friend or Family">Friend or Family</option>
-      <option value="CCI Website">CCI Website</option>
-      <option value="Google Search">Google Search</option>
-      <option value="Email">Email</option>
-      <option value="Flyer or Poster">Flyer or Poster</option>
-      <option value="Radio or Television">Radio or Television</option>
-      <option value="Previous CCI Programme">Previous CCI Programme</option>
-      <option value="Other">Other</option>
-    </select>
-  </div>
-</section>
-
+          <select
+            required
+            value={form.referralSource}
+            onChange={(event) =>
+              updateField("referralSource", event.target.value)
+            }
+            className={inputClass}
+          >
+            <option value="">Select an option</option>
+            <option value="Social Media">Social Media</option>
+            <option value="WhatsApp">WhatsApp</option>
+            <option value="Church Announcement">Church Announcement</option>
+            <option value="Friend or Family">Friend or Family</option>
+            <option value="CCI Website">CCI Website</option>
+            <option value="Google Search">Google Search</option>
+            <option value="Email">Email</option>
+            <option value="Flyer or Poster">Flyer or Poster</option>
+            <option value="Radio or Television">Radio or Television</option>
+            <option value="Previous CCI Programme">
+              Previous CCI Programme
+            </option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+      </section>
 
       {/* PERSONAL INFORMATION */}
       <section className="rounded-3xl border border-white/10 bg-[#1C1420] p-6 sm:p-8">
@@ -745,24 +827,21 @@ const labelClass = "text-sm font-semibold text-slate-200";
             />
           </div>
 
-
-<div>
-  <label className={labelClass}>Email Address *</label>
-  <input
-    type="email"
-    required
-    value={form.email}
-    onChange={(event) =>
-      updateField("email", event.target.value)
-    }
-    placeholder="Enter your email address"
-    className={inputClass}
-  />
-</div>
-
+          <div>
+            <label className={labelClass}>Email Address *</label>
+            <input
+              type="email"
+              required
+              value={form.email}
+              onChange={(event) =>
+                updateField("email", event.target.value)
+              }
+              placeholder="Enter your email address"
+              className={inputClass}
+            />
+          </div>
         </div>
       </section>
-
 
       {/* LOCATION */}
       <section className="rounded-3xl border border-white/10 bg-[#1C1420] p-6 sm:p-8">
@@ -902,10 +981,10 @@ const labelClass = "text-sm font-semibold text-slate-200";
 
           <span className="text-sm leading-7 text-slate-400">
             I confirm that the information provided is accurate and
-            complete. I consent to COVENANT CHAPEL INTERNATIONAL (CCI) collecting and processing
-            my information for programme registration, administration
-            and related communication in accordance with its privacy
-            policy. *
+            complete. I consent to COVENANT CHAPEL INTERNATIONAL (CCI)
+            collecting and processing my information for programme
+            registration, administration and related communication in
+            accordance with its privacy policy. *
           </span>
         </label>
       </section>

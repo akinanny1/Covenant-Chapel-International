@@ -40,11 +40,15 @@ type Registration = {
 
 type Props = {
   programmes: Programme[];
+  isSuperAdmin: boolean;
 };
 
 const PAGE_SIZE = 50;
 
-export default function RegistrationManager({ programmes }: Props) {
+export default function RegistrationManager({
+  programmes,
+  isSuperAdmin,
+}: Props) {
   const supabase = createClient();
 
   const [registrations, setRegistrations] = useState<Registration[]>([]);
@@ -61,6 +65,7 @@ export default function RegistrationManager({ programmes }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
 
   async function loadRegistrations(nextOffset = 0) {
@@ -127,6 +132,96 @@ export default function RegistrationManager({ programmes }: Props) {
     }
 
     setUpdatingId(null);
+  }
+
+  // DELETE ONE PROGRAMME REGISTRATION
+  async function deleteRegistration(registration: Registration) {
+    if (!isSuperAdmin) {
+      setError("Only the Super Admin can delete registrations.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `DELETE THIS REGISTRATION?\n\nParticipant: ${registration.full_name}\nRegistration Code: ${registration.registration_code}\nProgramme: ${registration.programme_title}\n\nThis will permanently delete this programme registration and its associated attendance and answers.\n\nIf this is the participant's only registration, their participant profile will also be deleted.\n\nThis action cannot be undone.`
+    );
+
+    if (!confirmed) return;
+
+    setError("");
+    setDeletingId(registration.registration_id);
+
+    try {
+      const { error: deleteError } = await supabase.rpc(
+        "admin_delete_registration",
+        {
+          p_registration_id: registration.registration_id,
+        }
+      );
+
+      if (deleteError) {
+        throw new Error(deleteError.message);
+      }
+
+      const nextOffset =
+        registrations.length === 1 && offset > 0
+          ? Math.max(0, offset - PAGE_SIZE)
+          : offset;
+
+      await loadRegistrations(nextOffset);
+    } catch (deleteError) {
+      setError(
+        deleteError instanceof Error
+          ? deleteError.message
+          : "Unable to delete this registration."
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  // DELETE A PARTICIPANT AND ALL THEIR REGISTRATIONS
+  async function deleteParticipant(registration: Registration) {
+    if (!isSuperAdmin) {
+      setError("Only the Super Admin can delete participants.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `PERMANENTLY DELETE THIS PARTICIPANT?\n\nParticipant: ${registration.full_name}\nPhone: ${registration.phone}\n\nThis will permanently delete the participant's profile, ALL programme registrations, attendance records and registration answers.\n\nThis action cannot be undone.\n\nAre you absolutely sure?`
+    );
+
+    if (!confirmed) return;
+
+    setError("");
+    setDeletingId(registration.registrant_id);
+
+    try {
+      const { error: deleteError } = await supabase.rpc(
+        "admin_delete_participant",
+        {
+          p_registrant_id: registration.registrant_id,
+        }
+      );
+
+      if (deleteError) {
+        throw new Error(deleteError.message);
+      }
+
+      const nextOffset =
+        registrations.length === 1 && offset > 0
+          ? Math.max(0, offset - PAGE_SIZE)
+          : offset;
+
+      await loadRegistrations(nextOffset);
+    } catch (deleteError) {
+      setError(
+        deleteError instanceof Error
+          ? deleteError.message
+          : "Unable to delete this participant."
+      );
+    } finally {
+      setDeletingId(null);
+    }
   }
 
   async function exportRegistrations() {
@@ -417,7 +512,7 @@ export default function RegistrationManager({ programmes }: Props) {
           <div className="flex flex-wrap gap-3">
             <button
               type="submit"
-              disabled={loading || exporting}
+              disabled={loading || exporting || deletingId !== null}
               className="rounded-xl bg-[#D5B56A] px-6 py-3 font-bold text-white transition hover:bg-[#E8CC8B] disabled:opacity-50"
             >
               {loading ? "Searching..." : "Search Registrations"}
@@ -426,7 +521,7 @@ export default function RegistrationManager({ programmes }: Props) {
             <button
               type="button"
               onClick={clearFilters}
-              disabled={loading || exporting}
+              disabled={loading || exporting || deletingId !== null}
               className="rounded-xl border border-white/15 px-6 py-3 font-semibold text-slate-300 transition hover:bg-white/5 disabled:opacity-50"
             >
               Clear Filters
@@ -454,7 +549,7 @@ export default function RegistrationManager({ programmes }: Props) {
             <button
               type="button"
               onClick={() => loadRegistrations(offset)}
-              disabled={loading || exporting}
+              disabled={loading || exporting || deletingId !== null}
               className="rounded-lg border border-white/10 px-4 py-2 text-sm font-semibold hover:bg-white/5 disabled:opacity-50"
             >
               Refresh
@@ -463,7 +558,7 @@ export default function RegistrationManager({ programmes }: Props) {
             <button
               type="button"
               onClick={exportRegistrations}
-              disabled={loading || exporting}
+              disabled={loading || exporting || deletingId !== null}
               className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-emerald-500 disabled:opacity-50"
             >
               {exporting ? "Exporting..." : "Export CSV"}
@@ -484,7 +579,7 @@ export default function RegistrationManager({ programmes }: Props) {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1150px] text-left text-sm">
+            <table className="w-full min-w-[1300px] text-left text-sm">
               <thead className="bg-[#100B12] text-slate-400">
                 <tr>
                   <th className="px-5 py-4 font-semibold">Registration Code</th>
@@ -494,92 +589,145 @@ export default function RegistrationManager({ programmes }: Props) {
                   <th className="px-5 py-4 font-semibold">Location</th>
                   <th className="px-5 py-4 font-semibold">Status</th>
                   <th className="px-5 py-4 font-semibold">Registered</th>
-                  <th className="px-5 py-4 font-semibold">Action</th>
+                  <th className="px-5 py-4 font-semibold">Actions</th>
                 </tr>
               </thead>
 
               <tbody className="divide-y divide-white/5">
-                {registrations.map((registration) => (
-                  <tr
-                    key={registration.registration_id}
-                    className="transition hover:bg-white/[0.03]"
-                  >
-                    <td className="px-5 py-4 font-bold text-[#D5B56A]">
-                      {registration.registration_code}
-                    </td>
+                {registrations.map((registration) => {
+                  const registrationDeleting =
+                    deletingId === registration.registration_id;
 
-                    <td className="px-5 py-4">
-                      <p className="font-semibold">
-                        {registration.full_name}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-500">
-                        {registration.gender || "Gender not provided"}
-                      </p>
-                    </td>
+                  const participantDeleting =
+                    deletingId === registration.registrant_id;
 
-                    <td className="px-5 py-4">
-                      <p>{registration.phone}</p>
-                      <p className="mt-1 text-xs text-slate-500">
-                        {registration.email || "No email"}
-                      </p>
-                    </td>
+                  const rowDeleting =
+                    registrationDeleting || participantDeleting;
 
-                    <td className="px-5 py-4">
-                      {registration.programme_title}
-                    </td>
+                  return (
+                    <tr
+                      key={registration.registration_id}
+                      className="transition hover:bg-white/[0.03]"
+                    >
+                      <td className="px-5 py-4 font-bold text-[#D5B56A]">
+                        {registration.registration_code}
+                      </td>
 
-                    <td className="px-5 py-4 text-slate-300">
-                      <p>{registration.state_name || "—"}</p>
-                      <p className="mt-1 text-xs text-slate-500">
-                        {registration.lga_name || "—"}
-                      </p>
-                    </td>
-
-                    <td className="px-5 py-4">
-                      <select
-                        value={registration.registration_status}
-                        disabled={updatingId === registration.registration_id}
-                        onChange={(event) =>
-                          updateRegistrationStatus(
-                            registration,
-                            event.target.value
-                          )
-                        }
-                        className="rounded-lg border border-white/10 bg-[#100B12] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
-                      >
-                        <option value="confirmed">Confirmed</option>
-                        <option value="pending">Pending</option>
-                        <option value="cancelled">Cancelled</option>
-                      </select>
-
-                      {updatingId === registration.registration_id && (
-                        <p className="mt-1 text-xs text-[#D5B56A]">
-                          Updating...
+                      <td className="px-5 py-4">
+                        <p className="font-semibold">
+                          {registration.full_name}
                         </p>
-                      )}
-                    </td>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {registration.gender || "Gender not provided"}
+                        </p>
+                      </td>
 
-                    <td className="px-5 py-4 text-slate-400">
-                      {new Date(registration.registered_at).toLocaleDateString(
-                        "en-NG",
-                        {
+                      <td className="px-5 py-4">
+                        <p>{registration.phone}</p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {registration.email || "No email"}
+                        </p>
+                      </td>
+
+                      <td className="px-5 py-4">
+                        {registration.programme_title}
+                      </td>
+
+                      <td className="px-5 py-4 text-slate-300">
+                        <p>{registration.state_name || "—"}</p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {registration.lga_name || "—"}
+                        </p>
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <select
+                          value={registration.registration_status}
+                          disabled={
+                            updatingId === registration.registration_id ||
+                            deletingId !== null
+                          }
+                          onChange={(event) =>
+                            updateRegistrationStatus(
+                              registration,
+                              event.target.value
+                            )
+                          }
+                          className="rounded-lg border border-white/10 bg-[#100B12] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                        >
+                          <option value="confirmed">Confirmed</option>
+                          <option value="pending">Pending</option>
+                          <option value="cancelled">Cancelled</option>
+                        </select>
+
+                        {updatingId === registration.registration_id && (
+                          <p className="mt-1 text-xs text-[#D5B56A]">
+                            Updating...
+                          </p>
+                        )}
+                      </td>
+
+                      <td className="px-5 py-4 text-slate-400">
+                        {new Date(
+                          registration.registered_at
+                        ).toLocaleDateString("en-NG", {
                           day: "numeric",
                           month: "short",
                           year: "numeric",
-                        }
-                      )}
-                    </td>
+                        })}
+                      </td>
 
-                    <td className="px-5 py-4">
-                      <Link
-                        href={`/admin/registrations/${registration.registration_id}`}
-                        className="inline-flex whitespace-nowrap rounded-lg border border-blue-500/30 bg-blue-500/10 px-4 py-2 text-xs font-bold text-blue-300 transition hover:border-blue-400 hover:bg-[#E8CC8B]/20 hover:text-white"
-                      >
-                        View Details →
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
+                      <td className="px-5 py-4">
+                        <div className="flex flex-col items-start gap-2">
+                          <Link
+                            href={`/admin/registrations/${registration.registration_id}`}
+                            className="inline-flex whitespace-nowrap rounded-lg border border-blue-500/30 bg-blue-500/10 px-4 py-2 text-xs font-bold text-blue-300 transition hover:border-blue-400 hover:bg-blue-500/20 hover:text-white"
+                          >
+                            View Details →
+                          </Link>
+
+                          {isSuperAdmin && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  deleteRegistration(registration)
+                                }
+                                disabled={
+                                  deletingId !== null ||
+                                  updatingId !== null ||
+                                  exporting
+                                }
+                                className="w-full whitespace-nowrap rounded-lg border border-orange-500/30 bg-orange-500/10 px-4 py-2 text-xs font-bold text-orange-300 transition hover:border-orange-400 hover:bg-orange-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+                              >
+                                {registrationDeleting
+                                  ? "Deleting registration..."
+                                  : "Delete Registration"}
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  deleteParticipant(registration)
+                                }
+                                disabled={
+                                  deletingId !== null ||
+                                  updatingId !== null ||
+                                  exporting
+                                }
+                                className="w-full whitespace-nowrap rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2 text-xs font-bold text-red-300 transition hover:border-red-400 hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+                              >
+                                {participantDeleting
+                                  ? "Deleting participant..."
+                                  : "Delete Participant"}
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -593,8 +741,10 @@ export default function RegistrationManager({ programmes }: Props) {
           <div className="flex gap-3">
             <button
               type="button"
-              disabled={!canGoBack || loading}
-              onClick={() => loadRegistrations(Math.max(0, offset - PAGE_SIZE))}
+              disabled={!canGoBack || loading || deletingId !== null}
+              onClick={() =>
+                loadRegistrations(Math.max(0, offset - PAGE_SIZE))
+              }
               className="rounded-lg border border-white/10 px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-30"
             >
               Previous
@@ -602,7 +752,7 @@ export default function RegistrationManager({ programmes }: Props) {
 
             <button
               type="button"
-              disabled={!canGoForward || loading}
+              disabled={!canGoForward || loading || deletingId !== null}
               onClick={() => loadRegistrations(offset + PAGE_SIZE)}
               className="rounded-lg border border-white/10 px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-30"
             >

@@ -9,7 +9,7 @@ import ScrollReveal from "@/components/ScrollReveal";
 export const instant = false;
 
 export default async function RegistrationsPage() {
-  await requireAdmin();
+  const admin = await requireAdmin();
 
   const supabase = await createClient();
 
@@ -38,6 +38,7 @@ export default async function RegistrationsPage() {
                 className="h-14 w-14 rounded-full border border-[#D5B56A]/30 bg-white object-contain p-1 transition duration-500 hover:scale-110 hover:shadow-[0_0_20px_rgba(213,181,106,0.35)]"
                 priority
               />
+
               <div>
                 <p className="text-sm font-bold tracking-wide text-white">
                   COVENANT CHAPEL INTERNATIONAL
@@ -121,6 +122,7 @@ export default async function RegistrationsPage() {
           <div className="mt-10">
             <RegistrationManager
               programmes={programmes ?? []}
+              isSuperAdmin={admin.role === "super_admin"}
             />
           </div>
         </ScrollReveal>
