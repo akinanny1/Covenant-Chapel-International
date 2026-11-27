@@ -2,6 +2,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { requireAdmin } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import QRCodeManager from "./QRCodeManager";
@@ -9,6 +10,8 @@ import QRCodeManager from "./QRCodeManager";
 export const instant = false;
 
 export default async function QRCodePage() {
+  await connection();
+
   const admin = await requireAdmin();
 
   if (admin.role !== "super_admin") {
